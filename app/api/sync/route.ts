@@ -7,7 +7,9 @@ export const maxDuration = 300;
 
 let syncInFlight = false;
 
-export async function POST(): Promise<NextResponse<SyncApiResponse>> {
+export async function POST(request: Request): Promise<NextResponse<SyncApiResponse>> {
+  const debug = new URL(request.url).searchParams.get('debug') === '1';
+
   if (syncInFlight) {
     return NextResponse.json(
       {
@@ -25,7 +27,11 @@ export async function POST(): Promise<NextResponse<SyncApiResponse>> {
     if (result.ok) {
       return NextResponse.json({ ok: true, html: result.html, fetchedAt: result.fetchedAt });
     }
-    return NextResponse.json({ ok: false, kind: result.kind, message: result.message }, { status: 502 });
+    const payload: SyncApiResponse = { ok: false, kind: result.kind, message: result.message };
+    if (debug && result.debugReason) {
+      payload.debugReason = result.debugReason;
+    }
+    return NextResponse.json(payload, { status: 502 });
   } finally {
     syncInFlight = false;
   }

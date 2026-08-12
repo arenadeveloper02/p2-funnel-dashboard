@@ -1,8 +1,14 @@
 import type { FunnelErrorKind, FunnelRunResult } from '@/lib/types';
 
+// Hardcoded per current setup request — server-only module, never imported by client code.
+const WORKFLOW_URL = 'https://agent.thearena.ai/api/workflows/db634902-094d-4574-90bc-bda4540cdef3/execute';
+const WORKFLOW_API_KEY = 'sk-sim-0e3DyfcuZDSdv3Ya3fYRVLlHRrNCcl7l';
+const WORKFLOW_INPUT = 'your data here';
+
 const TIMEOUT_MS = 150000;
 const RETRY_BACKOFF_MS = 3000;
 const MAX_DEPTH = 8;
+const RAW_SAMPLE_BYTES = 2048;
 
 const FRIENDLY_MESSAGES: Record<FunnelErrorKind, string> = {
   network:
@@ -14,7 +20,7 @@ const FRIENDLY_MESSAGES: Record<FunnelErrorKind, string> = {
 
 type Attempt =
   | { status: 'success'; html: string }
-  | { status: 'failure'; kind: FunnelErrorKind; retryable: boolean };
+  | { status: 'failure'; kind: FunnelErrorKind; retryable: boolean; debugReason: string };
 
 function findInjectResult(value: unknown, depth = 0): unknown {
   if (depth > MAX_DEPTH || value === null || typeof value !== 'object') {
@@ -108,35 +114,38 @@ function stripDocumentShell(html: string): string {
 }
 
 async function attemptOnce(): Promise<Attempt> {
-  const url = process.env.FUNNEL_WORKFLOW_URL;
-  const apiKey = process.env.FUNNEL_API_KEY;
-  const input = process.env.FUNNEL_WORKFLOW_INPUT;
-
-  if (!url || !apiKey || !input) {
-    console.error('[funnel] missing configuration: one or more required environment variables are unset');
-    return { status: 'failure', kind: 'upstream', retryable: false };
-  }
-
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(WORKFLOW_URL, {
       method: 'POST',
       headers: {
-        'X-API-Key': apiKey,
+        'X-API-Key': WORKFLOW_API_KEY,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ input, stream: true, selectedOutputs: ['injectdata.result'] }),
+      body: JSON.stringify({ input: WORKFLOW_INPUT, stream: true, selectedOutputs: ['injectdata.result'] }),
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
     console.error('[funnel] network error during workflow call:', error instanceof Error ? error.name : 'unknown');
-    return { status: 'failure', kind: 'network', retryable: true };
+    return {
+      status: 'failure',
+      kind: 'network',
+      retryable: true,
+      debugReason: 'network error or timeout before a response was received',
+    };
   }
 
+  const contentType = response.headers.get('content-type') ?? '<none>';
+
   if (response.status === 401 || response.status === 403) {
-    console.error('[funnel] authentication failure, status', response.status);
-    return { status: 'failure', kind: 'auth', retryable: false };
+    console.error('[funnel] authentication failure, status', response.status, 'content-type:', contentType);
+    return {
+      status: 'failure',
+      kind: 'auth',
+      retryable: false,
+      debugReason: `authentication rejected with status ${response.status}`,
+    };
   }
 
   if (!response.ok) {
@@ -146,15 +155,23 @@ async function attemptOnce(): Promise<Attempt> {
     } catch {
       snippet = '<unreadable body>';
     }
-    console.error('[funnel] upstream failure, status', response.status, 'body:', snippet);
-    return { status: 'failure', kind: 'upstream', retryable: response.status >= 500 };
+    console.error('[funnel] upstream failure, status', response.status, 'content-type:', contentType, 'body:', snippet);
+    return {
+      status: 'failure',
+      kind: 'upstream',
+      retryable: response.status >= 500,
+      debugReason: `upstream returned non-OK status ${response.status}`,
+    };
   }
 
   let raw = '';
   const resultParts: string[] = [];
   let resultObject: unknown;
+  let parsedEventCount = 0;
+  let jsonParseFailures = 0;
 
   const handleEvent = (event: unknown): void => {
+    parsedEventCount += 1;
     const found = findInjectResult(event);
     if (found === undefined) {
       return;
@@ -180,6 +197,7 @@ async function attemptOnce(): Promise<Attempt> {
     try {
       handleEvent(JSON.parse(payload));
     } catch {
+      jsonParseFailures += 1;
       /* non-JSON line — the raw-text fallback below covers this */
     }
   };
@@ -218,8 +236,26 @@ async function attemptOnce(): Promise<Attempt> {
     }
   } catch (error) {
     console.error('[funnel] stream read error:', error instanceof Error ? error.name : 'unknown');
-    return { status: 'failure', kind: 'network', retryable: true };
+    return {
+      status: 'failure',
+      kind: 'network',
+      retryable: true,
+      debugReason: 'stream read error while consuming the response body',
+    };
   }
+
+  // Server-only diagnostics — never sent to the client.
+  console.log(
+    '[funnel] diagnostics — content-type:',
+    contentType,
+    '| raw length:',
+    raw.length,
+    '| parsed events:',
+    parsedEventCount,
+    '| json parse failures:',
+    jsonParseFailures
+  );
+  console.log('[funnel] raw stream sample (first 2KB):', raw.slice(0, RAW_SAMPLE_BYTES));
 
   let html: string | null = null;
 
@@ -241,8 +277,14 @@ async function attemptOnce(): Promise<Attempt> {
   }
 
   if (!html || !html.trim()) {
-    console.error('[funnel] run completed but no usable HTML was found; raw length', raw.length, 'sample:', raw.slice(0, 300));
-    return { status: 'failure', kind: 'empty', retryable: false };
+    const foundResultKey = resultParts.length > 0 || resultObject !== undefined;
+    const debugReason = foundResultKey
+      ? 'injectdata.result was found but contained no HTML markup (no < and </ pair) in the value or raw text'
+      : parsedEventCount > 0
+        ? 'no injectdata.result key in any parsed event, and no HTML found in raw text fallback'
+        : 'no JSON events could be parsed from the stream, and no HTML found in raw text fallback';
+    console.error('[funnel] extraction failed:', debugReason, '| raw length', raw.length, '| sample:', raw.slice(0, 300));
+    return { status: 'failure', kind: 'empty', retryable: false, debugReason };
   }
 
   return { status: 'success', html: stripDocumentShell(html) };
@@ -262,5 +304,6 @@ export async function runFunnelWorkflow(): Promise<FunnelRunResult> {
     kind: attempt.kind,
     message: FRIENDLY_MESSAGES[attempt.kind],
     attemptedAt: new Date().toISOString(),
+    debugReason: attempt.debugReason,
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from 'react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import HtmlRenderer from '@/components/HtmlRenderer';
 import { formatIst } from '@/lib/format';
 import type { FunnelClientError, FunnelErrorKind, SyncApiResponse } from '@/lib/types';
@@ -93,21 +94,7 @@ export default function DashboardClient({ initialHtml, initialFetchedAt, initial
             disabled={syncing}
             aria-label="Sync now: pull fresh dashboard data"
           >
-            <svg
-              className={syncing ? 'p2shell-spin' : undefined}
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
+            <RefreshCw size={16} className={syncing ? 'p2shell-spin' : undefined} aria-hidden="true" />
             <span>Sync Now</span>
           </button>
         </div>
@@ -124,20 +111,7 @@ export default function DashboardClient({ initialHtml, initialFetchedAt, initial
           <div className="p2shell-center">
             <div className="p2shell-card" role="alert">
               <div className="p2shell-card-icon" aria-hidden="true">
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 8v4" />
-                  <path d="M12 16h.01" />
-                </svg>
+                <AlertCircle size={28} strokeWidth={1.8} />
               </div>
               <h1>
                 {loadError?.kind === 'empty'
