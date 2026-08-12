@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 
 export default function LoadingState() {
   const [elapsed, setElapsed] = useState(0);
@@ -13,17 +14,15 @@ export default function LoadingState() {
   }, []);
 
   return (
-    <main className="p2shell-loading" aria-busy="true">
-      <div className="p2shell-loading-inner" aria-live="polite">
-        <span className="p2shell-wordmark">
-          Position<span className="p2shell-two">2</span>
-        </span>
-        <div className="p2shell-progress" role="progressbar" aria-label="Loading dashboard">
-          <div className="p2shell-progress-bar" />
+    <main className="p2shell p2shell-root p2shell-fadein" aria-busy="true">
+      <div className="p2shell-statewrap">
+        <div className="p2shell-card" aria-live="polite">
+          <span className="p2shell-brand-word">Position2</span>
+          <Loader2 size={32} className="p2shell-icon-spin p2shell-card-loader" strokeWidth={1.8} aria-hidden="true" />
+          <p className="p2shell-card-headline">Building your dashboard</p>
+          <p className="p2shell-card-body">Pulling live data — this usually takes about a minute</p>
+          <p className="p2shell-card-meta">{elapsed}s elapsed</p>
         </div>
-        <h1>Building your dashboard</h1>
-        <p>Pulling live data — this usually takes about a minute</p>
-        <p className="p2shell-elapsed">{elapsed}s elapsed</p>
       </div>
     </main>
   );

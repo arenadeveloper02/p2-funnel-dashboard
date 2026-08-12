@@ -15,43 +15,50 @@ export default function Error({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
-        background: '#F7F8F9',
-        fontFamily: 'Poppins, system-ui, sans-serif',
+        background: '#ffffff',
+        color: '#101828',
+        fontFamily: '-apple-system, "Segoe UI", Inter, sans-serif',
+        boxSizing: 'border-box',
       }}
     >
       <div
         style={{
           maxWidth: 420,
           width: '100%',
-          background: '#FFFFFF',
-          border: '1px solid #E2E4E9',
-          borderRadius: 16,
-          boxShadow: '0 2px 8px rgba(44,45,51,0.10)',
-          padding: '32px 28px',
+          padding: 32,
+          borderRadius: 12,
+          border: '1px solid #e4e7ec',
+          boxShadow: '0 1px 3px rgba(16,24,40,0.06), 0 1px 2px rgba(16,24,40,0.04)',
           textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 12,
           boxSizing: 'border-box',
         }}
       >
-        <h1 style={{ margin: '0 0 8px', fontSize: 18, lineHeight: '26px', fontWeight: 600, color: '#2C2D33' }}>
+        <p style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>
           We couldn&apos;t load the dashboard right now
-        </h1>
-        <p style={{ margin: '0 0 20px', fontSize: 14, lineHeight: '22px', color: '#6D717F' }}>
+        </p>
+        <p style={{ fontSize: 14, color: '#667085', margin: 0, lineHeight: 1.5 }}>
           Something unexpected happened while preparing your dashboard. Please try again.
         </p>
         <button
           type="button"
           onClick={() => reset()}
           style={{
-            height: 36,
-            padding: '0 16px',
-            borderRadius: 12,
-            border: 'none',
-            background: '#1A73E8',
-            color: '#FFFFFF',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 14px',
+            borderRadius: 8,
+            border: '1px solid #e4e7ec',
+            background: '#ffffff',
             fontSize: 14,
             fontWeight: 500,
-            fontFamily: 'inherit',
+            color: '#101828',
             cursor: 'pointer',
+            fontFamily: 'inherit',
           }}
         >
           Try again

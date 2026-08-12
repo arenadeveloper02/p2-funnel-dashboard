@@ -1,14 +1,18 @@
 import type { FunnelErrorKind, FunnelRunResult } from '@/lib/types';
 
-// Hardcoded per current setup request — server-only module, never imported by client code.
-const WORKFLOW_URL = 'https://agent.thearena.ai/api/workflows/db634902-094d-4574-90bc-bda4540cdef3/execute';
-const WORKFLOW_API_KEY = 'sk-sim-0e3DyfcuZDSdv3Ya3fYRVLlHRrNCcl7l';
-const WORKFLOW_INPUT = 'your data here';
+// Server-only module — never imported by client code. The endpoint, key, and
+// input are read from env vars with hardcoded fallbacks per current setup
+// request. None of these values may appear in client-visible output or logs.
+const WORKFLOW_URL =
+  process.env.FUNNEL_WORKFLOW_URL?.trim() ||
+  'https://agent.thearena.ai/api/workflows/db634902-094d-4574-90bc-bda4540cdef3/execute';
+const WORKFLOW_API_KEY = process.env.FUNNEL_API_KEY?.trim() || 'sk-sim-0e3DyfcuZDSdv3Ya3fYRVLlHRrNCcl7l';
+const WORKFLOW_INPUT = process.env.FUNNEL_WORKFLOW_INPUT?.trim() || 'your data here';
 
 const TIMEOUT_MS = 150000;
 const RETRY_BACKOFF_MS = 3000;
 const MAX_DEPTH = 8;
-const RAW_SAMPLE_BYTES = 2048;
+const RAW_SAMPLE_BYTES = 3000;
 
 const FRIENDLY_MESSAGES: Record<FunnelErrorKind, string> = {
   network:
@@ -244,7 +248,8 @@ async function attemptOnce(): Promise<Attempt> {
     };
   }
 
-  // Server-only diagnostics — never sent to the client.
+  // Server-only diagnostics — never sent to the client, never includes the
+  // API key, endpoint URL, or workflow id.
   console.log(
     '[funnel] diagnostics — content-type:',
     contentType,
@@ -255,7 +260,7 @@ async function attemptOnce(): Promise<Attempt> {
     '| json parse failures:',
     jsonParseFailures
   );
-  console.log('[funnel] raw stream sample (first 2KB):', raw.slice(0, RAW_SAMPLE_BYTES));
+  console.log('[funnel] raw stream sample (first 3000 chars):', raw.slice(0, RAW_SAMPLE_BYTES));
 
   let html: string | null = null;
 
@@ -291,6 +296,17 @@ async function attemptOnce(): Promise<Attempt> {
 }
 
 export async function runFunnelWorkflow(): Promise<FunnelRunResult> {
+  if (!WORKFLOW_URL || !WORKFLOW_API_KEY || !WORKFLOW_INPUT) {
+    console.error('[funnel] configuration missing — one of the workflow env values resolved empty');
+    return {
+      ok: false,
+      kind: 'upstream',
+      message: FRIENDLY_MESSAGES.upstream,
+      attemptedAt: new Date().toISOString(),
+      debugReason: 'workflow configuration missing at runtime',
+    };
+  }
+
   let attempt = await attemptOnce();
   if (attempt.status === 'failure' && attempt.retryable) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS));

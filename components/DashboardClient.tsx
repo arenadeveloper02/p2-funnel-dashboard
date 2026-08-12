@@ -64,64 +64,63 @@ export default function DashboardClient({ initialHtml, initialFetchedAt, initial
   }
 
   return (
-    <div className="p2shell-root">
-      <header className="p2shell-header">
+    <div className="p2shell p2shell-root">
+      <header className="p2shell-topbar">
         <div className="p2shell-brand">
-          <span className="p2shell-wordmark">
-            Position<span className="p2shell-two">2</span>
-          </span>
-          <span className="p2shell-divider" aria-hidden="true" />
-          <span className="p2shell-title">Full-Funnel Dashboard</span>
+          <span className="p2shell-brand-word">Position2</span>
+          <span className="p2shell-brand-divider" aria-hidden="true" />
+          <span className="p2shell-brand-sub">Full-Funnel Dashboard</span>
         </div>
-        <div className="p2shell-actions">
+        <button
+          type="button"
+          className="p2shell-btn"
+          onClick={() => {
+            void handleSync();
+          }}
+          disabled={syncing}
+          aria-label="Sync now: pull fresh dashboard data"
+        >
+          <RefreshCw size={16} className={syncing ? 'p2shell-icon-spin' : undefined} aria-hidden="true" />
+          <span>Sync Now</span>
+        </button>
+      </header>
+      <div className="p2shell-syncstrip">
+        <span aria-live="polite">
+          {fetchedAt
+            ? `Last synced: ${formatIst(fetchedAt)} IST`
+            : 'Not synced yet — waiting for the first successful run'}
+        </span>
+        <span className="p2shell-syncstrip-status">
           {syncing ? (
             <span className="p2shell-pill" role="status">
-              <span className="p2shell-pill-dot" aria-hidden="true" />
               Syncing…
             </span>
           ) : null}
           {!syncing && syncError ? (
-            <span className="p2shell-inline-error" role="alert">
+            <span className="p2shell-inline-error" role="alert" title={syncError}>
               {syncError}
             </span>
           ) : null}
-          <button
-            type="button"
-            className="p2shell-sync-btn"
-            onClick={() => {
-              void handleSync();
-            }}
-            disabled={syncing}
-            aria-label="Sync now: pull fresh dashboard data"
-          >
-            <RefreshCw size={16} className={syncing ? 'p2shell-spin' : undefined} aria-hidden="true" />
-            <span>Sync Now</span>
-          </button>
-        </div>
-      </header>
-      <div className="p2shell-substrip" aria-live="polite">
-        {fetchedAt
-          ? `Last synced: ${formatIst(fetchedAt)} IST`
-          : 'Not synced yet — waiting for the first successful run'}
+        </span>
       </div>
       <main className="p2shell-main">
         {html !== null ? (
           <HtmlRenderer html={html} />
         ) : (
-          <div className="p2shell-center">
+          <div className="p2shell-statewrap">
             <div className="p2shell-card" role="alert">
-              <div className="p2shell-card-icon" aria-hidden="true">
-                <AlertCircle size={28} strokeWidth={1.8} />
-              </div>
-              <h1>
+              <AlertCircle size={32} className="p2shell-card-icon" strokeWidth={1.8} aria-hidden="true" />
+              <p className="p2shell-card-headline">
                 {loadError?.kind === 'empty'
                   ? 'The dashboard returned no data'
                   : "We couldn't load the dashboard right now"}
-              </h1>
-              <p>{loadError?.message ?? 'Something unexpected happened while preparing your dashboard.'}</p>
+              </p>
+              <p className="p2shell-card-body">
+                {loadError?.message ?? 'Something unexpected happened while preparing your dashboard.'}
+              </p>
               <button
                 type="button"
-                className="p2shell-sync-btn"
+                className="p2shell-btn"
                 onClick={() => {
                   void handleSync();
                 }}
@@ -130,7 +129,7 @@ export default function DashboardClient({ initialHtml, initialFetchedAt, initial
                 {syncing ? 'Retrying…' : 'Try again'}
               </button>
               {loadError ? (
-                <p className="p2shell-muted">Last attempt: {formatIst(loadError.attemptedAt)} IST</p>
+                <p className="p2shell-card-meta">Last attempt: {formatIst(loadError.attemptedAt)} IST</p>
               ) : null}
             </div>
           </div>
