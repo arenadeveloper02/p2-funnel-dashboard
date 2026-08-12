@@ -11,7 +11,8 @@ const WORKFLOW_INPUT = process.env.FUNNEL_WORKFLOW_INPUT?.trim() || 'your data h
 
 const TIMEOUT_MS = 150000;
 const RETRY_BACKOFF_MS = 3000;
-const MAX_DEPTH = 8;
+const MAX_DEPTH = 10;
+const MAX_EVENTS = 5000;
 const RAW_SAMPLE_BYTES = 3000;
 
 const FRIENDLY_MESSAGES: Record<FunnelErrorKind, string> = {
@@ -30,12 +31,21 @@ function findInjectResult(value: unknown, depth = 0): unknown {
   if (depth > MAX_DEPTH || value === null || typeof value !== 'object') {
     return undefined;
   }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findInjectResult(item, depth + 1);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return undefined;
+  }
   const record = value as Record<string, unknown>;
   if ('injectdata.result' in record && record['injectdata.result'] !== undefined) {
     return record['injectdata.result'];
   }
   const inject = record.injectdata;
-  if (inject !== null && typeof inject === 'object') {
+  if (inject !== null && inject !== undefined && typeof inject === 'object') {
     const nested = (inject as Record<string, unknown>).result;
     if (nested !== undefined) {
       return nested;
@@ -48,6 +58,43 @@ function findInjectResult(value: unknown, depth = 0): unknown {
     }
   }
   return undefined;
+}
+
+function collectChunks(value: unknown, sink: string[], depth = 0): void {
+  if (depth > MAX_DEPTH || value === null || typeof value !== 'object') {
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectChunks(item, sink, depth + 1);
+    }
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  const chunk = record.chunk;
+  if (typeof chunk === 'string' && chunk.length > 0) {
+    sink.push(chunk);
+  }
+  for (const key of Object.keys(record)) {
+    if (key === 'chunk') {
+      continue;
+    }
+    collectChunks(record[key], sink, depth + 1);
+  }
+}
+
+function decodeJsonEscapes(text: string): string {
+  if (!text.includes('\\"') && !text.includes('\\n') && !text.includes('\\u')) {
+    return text;
+  }
+  return text
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '\r')
+    .replace(/\\t/g, '\t')
+    .replace(/\\"/g, '"')
+    .replace(/\\\//g, '/')
+    .replace(/\\\\/g, '\\');
 }
 
 function deepSearchHtml(value: unknown, depth = 0): string | null {
@@ -98,7 +145,7 @@ function extractHtmlFromText(text: string): string | null {
     const endIndex = text.lastIndexOf('</html>');
     return endIndex !== -1 ? text.slice(docStart, endIndex + 7) : text.slice(docStart);
   }
-  const fragmentStart = text.search(/<(?:div|main|section|body)[\s>]/i);
+  const fragmentStart = text.search(/<(?:div|main|section|body|table|article)[\s>]/i);
   if (fragmentStart !== -1) {
     const lastClose = text.lastIndexOf('>');
     if (lastClose > fragmentStart) {
@@ -106,15 +153,6 @@ function extractHtmlFromText(text: string): string | null {
     }
   }
   return null;
-}
-
-function stripDocumentShell(html: string): string {
-  return html
-    .replace(/<!DOCTYPE[^>]*>/gi, '')
-    .replace(/<\/?html[^>]*>/gi, '')
-    .replace(/<\/?head[^>]*>/gi, '')
-    .replace(/<\/?body[^>]*>/gi, '')
-    .trim();
 }
 
 async function attemptOnce(): Promise<Attempt> {
@@ -170,12 +208,18 @@ async function attemptOnce(): Promise<Attempt> {
 
   let raw = '';
   const resultParts: string[] = [];
+  const chunkParts: string[] = [];
+  const events: unknown[] = [];
   let resultObject: unknown;
   let parsedEventCount = 0;
   let jsonParseFailures = 0;
 
   const handleEvent = (event: unknown): void => {
     parsedEventCount += 1;
+    if (events.length < MAX_EVENTS) {
+      events.push(event);
+    }
+    collectChunks(event, chunkParts);
     const found = findInjectResult(event);
     if (found === undefined) {
       return;
@@ -190,6 +234,9 @@ async function attemptOnce(): Promise<Attempt> {
   const handleLine = (line: string): void => {
     let payload = line.trim();
     if (!payload) {
+      return;
+    }
+    if (payload.startsWith('event:')) {
       return;
     }
     if (payload.startsWith('data:')) {
@@ -258,18 +305,41 @@ async function attemptOnce(): Promise<Attempt> {
     '| parsed events:',
     parsedEventCount,
     '| json parse failures:',
-    jsonParseFailures
+    jsonParseFailures,
+    '| result parts:',
+    resultParts.length,
+    '| chunk parts:',
+    chunkParts.length
   );
   console.log('[funnel] raw stream sample (first 3000 chars):', raw.slice(0, RAW_SAMPLE_BYTES));
 
   let html: string | null = null;
 
+  // 1. Explicit injectdata.result strings (possibly streamed in parts).
   if (resultParts.length > 0) {
-    html = deepSearchHtml(resultParts.join(''));
+    const joined = resultParts.join('');
+    html = deepSearchHtml(joined);
+    if (!html) {
+      html = extractHtmlFromText(decodeJsonEscapes(joined));
+    }
   }
+  // 2. injectdata.result delivered as a nested object.
   if (!html && resultObject !== undefined) {
     html = deepSearchHtml(resultObject);
   }
+  // 3. Streamed `chunk` fields — the common SSE shape for selectedOutputs.
+  if (!html && chunkParts.length > 0) {
+    const joined = chunkParts.join('');
+    html = deepSearchHtml(joined);
+    if (!html) {
+      html = extractHtmlFromText(decodeJsonEscapes(joined));
+    }
+  }
+  // 4. Any HTML anywhere in the parsed events (e.g. a final event with `output`).
+  if (!html && events.length > 0) {
+    html = deepSearchHtml(events);
+  }
+  // 5. Whole raw body as one JSON document.
   if (!html && raw) {
     try {
       html = deepSearchHtml(JSON.parse(raw));
@@ -277,22 +347,28 @@ async function attemptOnce(): Promise<Attempt> {
       html = null;
     }
   }
+  // 6. Raw-text fallback with JSON escape decoding so quotes/newlines render correctly.
   if (!html && raw) {
-    html = extractHtmlFromText(raw);
+    html = extractHtmlFromText(decodeJsonEscapes(raw));
   }
 
   if (!html || !html.trim()) {
     const foundResultKey = resultParts.length > 0 || resultObject !== undefined;
     const debugReason = foundResultKey
       ? 'injectdata.result was found but contained no HTML markup (no < and </ pair) in the value or raw text'
-      : parsedEventCount > 0
-        ? 'no injectdata.result key in any parsed event, and no HTML found in raw text fallback'
-        : 'no JSON events could be parsed from the stream, and no HTML found in raw text fallback';
+      : chunkParts.length > 0
+        ? 'streamed chunks were received but no HTML markup could be extracted from them'
+        : parsedEventCount > 0
+          ? 'no injectdata.result key or chunk field in any parsed event, and no HTML found in raw text fallback'
+          : 'no JSON events could be parsed from the stream, and no HTML found in raw text fallback';
     console.error('[funnel] extraction failed:', debugReason, '| raw length', raw.length, '| sample:', raw.slice(0, 300));
     return { status: 'failure', kind: 'empty', retryable: false, debugReason };
   }
 
-  return { status: 'success', html: stripDocumentShell(html) };
+  // Keep the full document (including <head> styles and chart scripts) — the
+  // client renders it inside a sandboxed iframe so its own CSS/JS applies
+  // verbatim and charts/tables lay out exactly as authored.
+  return { status: 'success', html: html.trim() };
 }
 
 export async function runFunnelWorkflow(): Promise<FunnelRunResult> {

@@ -173,6 +173,16 @@ body {
   flex: 1;
 }
 
+/* Sandboxed iframe that hosts the workflow-generated dashboard document —
+   its own styles and chart scripts run inside, untouched by shell CSS. */
+.p2shell-embed-frame {
+  width: 100%;
+  border: 0;
+  display: block;
+  background: #ffffff;
+  flex: 1;
+}
+
 /* ---------- Loading fade ---------- */
 .p2shell-fadein { animation: p2shell-fadein 0.2s ease; }
 @keyframes p2shell-fadein { from { opacity: 0; } to { opacity: 1; } }
