@@ -1,0 +1,372 @@
+@import './arena-ds-tokens.css';
+
+@tailwind utilities;
+
+/*
+  IMPORTANT: no CSS reset / preflight here. The embedded dashboard HTML
+  carries its own inline styles and must render verbatim. Every rule below
+  is scoped to .p2shell-* shell elements only.
+*/
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--ds-color-white);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ---------- Shell layout ---------- */
+.p2shell-root {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.p2shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-md);
+  height: 56px;
+  padding: 0 var(--ds-space-md);
+  background: var(--ds-color-white);
+  border-bottom: 1px solid var(--ds-color-grey-200);
+  font-family: var(--ds-font);
+  box-sizing: border-box;
+}
+
+.p2shell-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  min-width: 0;
+}
+
+.p2shell-wordmark {
+  font-family: var(--ds-font);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ds-color-grey-900);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.p2shell-two {
+  color: var(--ds-color-blue-600);
+}
+
+.p2shell-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--ds-color-grey-200);
+  flex: none;
+}
+
+.p2shell-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ds-color-grey-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p2shell-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  min-width: 0;
+}
+
+.p2shell-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-blue-50);
+  color: var(--ds-color-blue-700);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+}
+
+.p2shell-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--ds-color-blue-600);
+  animation: p2shell-pulse 1.2s ease-in-out infinite;
+}
+
+.p2shell-inline-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ds-color-error-700);
+  max-width: 280px;
+}
+
+.p2shell-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-xs);
+  height: 36px;
+  padding: 0 var(--ds-space-md);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-blue-600);
+  color: var(--ds-color-white);
+  font-family: var(--ds-font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--ds-motion-fast) var(--ds-ease-standard);
+}
+
+.p2shell-sync-btn:hover:not(:disabled) {
+  background: var(--ds-color-blue-700);
+}
+
+.p2shell-sync-btn:active:not(:disabled) {
+  background: var(--ds-color-blue-800);
+}
+
+.p2shell-sync-btn:disabled {
+  background: var(--ds-color-grey-300);
+  cursor: not-allowed;
+}
+
+.p2shell-sync-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ds-focus-ring);
+}
+
+.p2shell-substrip {
+  display: flex;
+  align-items: center;
+  padding: 6px var(--ds-space-md);
+  background: var(--ds-color-grey-50);
+  border-bottom: 1px solid var(--ds-color-grey-200);
+  font-family: var(--ds-font);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.25px;
+  color: var(--ds-color-grey-600);
+}
+
+.p2shell-main {
+  flex: 1;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.p2shell-embed {
+  min-width: fit-content;
+  flex: 1;
+}
+
+/* ---------- Cards (error / empty / access denied) ---------- */
+.p2shell-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-space-xl) var(--ds-space-lg);
+}
+
+.p2shell-card {
+  max-width: 420px;
+  width: 100%;
+  background: var(--ds-color-white);
+  border: 1px solid var(--ds-color-grey-200);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-elevation-md);
+  padding: 32px 28px;
+  text-align: center;
+  font-family: var(--ds-font);
+  box-sizing: border-box;
+}
+
+.p2shell-card-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--ds-color-grey-50);
+  color: var(--ds-color-grey-600);
+}
+
+.p2shell-card h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--ds-color-grey-900);
+}
+
+.p2shell-card p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ds-color-grey-600);
+}
+
+.p2shell-card .p2shell-muted {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  color: var(--ds-color-grey-500);
+}
+
+/* ---------- Loading state ---------- */
+.p2shell-loading {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-color-white);
+  font-family: var(--ds-font);
+  animation: p2shell-fadein var(--ds-motion-normal) var(--ds-ease-standard);
+}
+
+.p2shell-loading-inner {
+  text-align: center;
+  max-width: 360px;
+  padding: 0 var(--ds-space-lg);
+}
+
+.p2shell-loading-inner h1 {
+  margin: 24px 0 8px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--ds-color-grey-900);
+}
+
+.p2shell-loading-inner p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ds-color-grey-600);
+}
+
+.p2shell-loading-inner .p2shell-elapsed {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  color: var(--ds-color-grey-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.p2shell-progress {
+  margin: 24px auto 0;
+  width: 220px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--ds-color-blue-50);
+  overflow: hidden;
+}
+
+.p2shell-progress-bar {
+  width: 40%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--ds-color-blue-600);
+  animation: p2shell-slide 1.4s var(--ds-ease-standard) infinite;
+}
+
+/* ---------- Access denied ---------- */
+.p2shell-denied {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-color-grey-50);
+  padding: var(--ds-space-lg);
+  font-family: var(--ds-font);
+  box-sizing: border-box;
+}
+
+/* ---------- Animation ---------- */
+.p2shell-spin {
+  animation: p2shell-spin 1s linear infinite;
+}
+
+@keyframes p2shell-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes p2shell-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes p2shell-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes p2shell-fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .p2shell-title,
+  .p2shell-divider {
+    display: none;
+  }
+  .p2shell-inline-error {
+    max-width: 40vw;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .p2shell-progress-bar,
+  .p2shell-pill-dot,
+  .p2shell-spin {
+    animation: none;
+  }
+  .p2shell-loading {
+    animation: none;
+  }
+  .p2shell-sync-btn {
+    transition: none;
+  }
+}
